@@ -66,7 +66,7 @@ def call_llm_parse(messages) -> tuple[str, str]:
         max_completion_tokens=1200,
         temperature=1.0,
         response_format=ChatResponse,
-        reasoning_effort="medium"
+        reasoning_effort="high"
     )
 
     if not response.choices:

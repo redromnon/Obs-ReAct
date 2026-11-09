@@ -1,5 +1,6 @@
-import de_react
+import de_react, baseline_react
 
-for i in range(10):
+for i in range(0,10):
 
-    de_react.run(i)
+    #de_react.run(i)
+    baseline_react(i)

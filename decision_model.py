@@ -8,8 +8,14 @@ class Decision:
     def __init__(self, GM_threshold=0.5):
         self.url = os.environ["DECISION_MODEL_ENDPOINT"]
         #self.url = "https://o4el4c3s1tuku9-8080.proxy.runpod.net/v1/systemone"
+
+        self.headers = {
+            "Authorization": f"Bearer {os.environ['OPENCODE_API_KEY']}",
+            "Content-Type": "application/json",
+        }
         
-        self.model = "pplx-decider"
+        self.model = "jev-1.13-free"
+        print("USING:", self.model)
 
         self.GM_threshold = GM_threshold
 
@@ -49,7 +55,7 @@ class Decision:
             }
         }
 
-        response = requests.post(self.url, json=payload)
+        response = requests.post(self.url, json=payload, headers=self.headers)
         response.raise_for_status()
 
         answers = response.json()['answers']
@@ -83,7 +89,7 @@ class Decision:
             }
 
             payload = {
-                #"model": self.model,
+                "model": self.model,
 
                 "state": state,
 
@@ -91,9 +97,8 @@ class Decision:
                 
             }
 
-            #print(payload)
 
-            response = requests.post(self.url, json=payload)
+            response = requests.post(self.url, json=payload, headers=self.headers)
             response.raise_for_status()
 
             answers = response.json()['answers']

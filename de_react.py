@@ -128,8 +128,8 @@ class DecisionReactAgent:
             has_multiple_observations = self.decision_model.has_multiple_observations(last_execution_output)
             print("Has multiple observations? = " + str(has_multiple_observations))
             
-            #Apply ODG (Observation Decision Gate)
-            if has_multiple_observations:
+            #Apply ODG (Observation Decision Gate) for solution injection
+            if has_multiple_observations and "solution" in last_execution_output:
                 parsed_observations = llm_parse_observations(last_execution_output)
 
                 if parsed_observations:
