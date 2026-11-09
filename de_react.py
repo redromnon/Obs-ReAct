@@ -21,7 +21,7 @@ load_dotenv()
 
 EXPERIMENT = "de_react_runpod"
 DATASET = "dev"
-MAX_INTERACTIONS = 20
+MAX_INTERACTIONS = 25
 
 LOG_DIR = Path("logs")
 LOG_DIR.mkdir(exist_ok=True)
@@ -85,8 +85,9 @@ class DecisionReactAgent:
     def __init__(self, task: Task, goal: str):
         self.task = task
         self.history: list[dict] = self.prompt_messages()
-        self.decision_model = Decision(G_threshold=0.3, R_threshold=0.6)
+        self.decision_model = Decision(GM_threshold=0.2)
         self.current_plan = ""
+        self.current_decision = None
         self.goal = goal
 
     def prompt_messages(self) -> list[dict]:
@@ -117,7 +118,8 @@ class DecisionReactAgent:
         Asks Agent to generate next code block given last_execution_output and history.
         """
 
-        environment_output = f"Perform the this step yourself. \nENVIRONMENT: {last_execution_output}"
+        environment_output = f"# ENVIRONMENT:\n {last_execution_output}"
+        self.current_decision = None
 
         # Add the last execution output as the user response to the history
         if last_execution_output is not None:
@@ -138,9 +140,10 @@ class DecisionReactAgent:
                 
                     print("\n" + "****DECISION RESULT: " + str(result) + "****")
 
-                    #Check if anything unexpected or task-revision found
+                    #Check if observation is unexpected or task-revision found
                     if result is not None:
-                        environment_output = f"{result}\n ENVIRONMENT: {last_execution_output}"
+                        environment_output = f"{result}\n # ENVIRONMENT:\n{last_execution_output}"
+                        self.current_decision = result
 
             #Default
             self.history.append({"role": "user", "content": environment_output})
@@ -163,52 +166,57 @@ if not task_ids:
     raise RuntimeError(f"No tasks found in dataset: {DATASET}")
 
 # Start with one task to control inference cost.
-task_id = os.environ["TASK_ID"]
-trace_path = LOG_DIR / f"{EXPERIMENT}_{task_id}.md"
-file = open(trace_path, mode="w")
-file.close()
 
-print(f"Task ID: {task_id}")
-print(f"Experiment: {EXPERIMENT}")
+def run(test_count=1):
 
-with AppWorld(
-        task_id=task_id,
-        experiment_name=EXPERIMENT
-    ) as world:
-        # Load the agent with the task to solve
-        goal = world.task.instruction
-        print(goal)
-        agent = DecisionReactAgent(world.task, goal)
-        write_to_log(trace_path, "Goal", goal)
-        output: str | None = None
+    task_id = os.environ["TASK_ID"]
+    trace_path = LOG_DIR / f"{EXPERIMENT}_{test_count}_{task_id}.md"
+    file = open(trace_path, mode="w")
+    file.close()
 
-        #EXECUTE
-        # Until the task is completed or max_interactions is reached
-        for i in range(MAX_INTERACTIONS):
-            # ask the agent to generate the code block based on the history.
-            code = agent.next_code_block(output)
-            print("\n\n" + "%" * 20 + " CODE " + "%" * 20 + "\n" + code)
-            write_to_log(trace_path, "Agent", code, i)
-            # execute the code in the world environment
+    print(f"Task ID: {task_id}")
+    print(f"Experiment: {EXPERIMENT}")
+    print(f"Test Count: {test_count}")
 
-            #Inject solution if solution api is called, otherwise perform world execute
-            output = inject_solution(code)
-            if output is None:
-                output = world.execute(code)
-            
-            print("\n\n" + "=" * 20 + " OUTPUT " + "=" * 20 + "\n" + output)
-            write_to_log(trace_path, "Current Task", agent.current_plan, i)
-            write_to_log(trace_path, "Envrionment Response", output, i)
-            # stop if agent has committed the task to be complete.
-            if world.task_completed():
-                print("\n\n" + "TASK COMPLETED SUCESSFULLY")
-                break
+    with AppWorld(
+            task_id=task_id,
+            experiment_name=EXPERIMENT
+        ) as world:
+            # Load the agent with the task to solve
+            goal = world.task.instruction
+            print(goal)
+            agent = DecisionReactAgent(world.task, goal)
+            write_to_log(trace_path, "Goal", goal)
+            output: str | None = None
+
+            #EXECUTE
+            # Until the task is completed or max_interactions is reached
+            for i in range(MAX_INTERACTIONS):
+                # ask the agent to generate the code block based on the history.
+                code = agent.next_code_block(output)
+                print("\n\n" + "%" * 20 + " CODE " + "%" * 20 + "\n" + code)
+                write_to_log(trace_path, "Agent", code, i)
+                # execute the code in the world environment
+
+                #Inject solution if solution api is called, otherwise perform world execute
+                output = inject_solution(code)
+                if output is None:
+                    output = world.execute(code)
+                
+                print("\n\n" + "=" * 20 + " OUTPUT " + "=" * 20 + "\n" + output)
+                write_to_log(trace_path, "Current Task", agent.current_plan, i)
+                write_to_log(trace_path, "Decision", agent.current_decision, i)
+                write_to_log(trace_path, "Envrionment Response", output, i)
+                # stop if agent has committed the task to be complete.
+                if world.task_completed():
+                    print("\n\n" + "TASK COMPLETED SUCESSFULLY")
+                    break
 
 
-        #EVALUATE
-        evaluation = world.evaluate()
-        evaluation.report()
+            #EVALUATE
+            evaluation = world.evaluate()
+            evaluation.report()
 
-        result = evaluation.to_dict()
-        print("\nEvaluation result:")
-        print(result)
+            result = evaluation.to_dict()
+            print("\nEvaluation result:")
+            print(result)

@@ -65,7 +65,8 @@ def call_llm_parse(messages) -> tuple[str, str]:
         messages=messages,
         max_completion_tokens=1200,
         temperature=1.0,
-        response_format=ChatResponse
+        response_format=ChatResponse,
+        reasoning_effort="medium"
     )
 
     if not response.choices:
@@ -87,6 +88,7 @@ def call_llm(messages):
         messages=messages,
         max_completion_tokens=1200,
         temperature=1.0,
+        reasoning_effort="medium"
     )
 
     if response.choices[0]:
