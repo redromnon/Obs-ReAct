@@ -1,6 +1,15 @@
 import de_react, baseline_react
 
-for i in range(0,10):
+tasks = [
+    '23cf851_1', 
+    'e7a10f8_3', 
+    '0d8a4ee_2', 
+    '530b157_3'
+]
 
-    #de_react.run(i)
-    baseline_react(i)
+for task in tasks:
+
+    for i in range(0,10):
+
+        #de_react.run(task, i)
+        baseline_react.run(task, i)

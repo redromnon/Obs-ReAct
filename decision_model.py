@@ -14,7 +14,7 @@ class Decision:
             "Content-Type": "application/json",
         }
         
-        self.model = "jev-1.13-free"
+        self.model = "jev-1.13"
         print("USING:", self.model)
 
         self.GM_threshold = GM_threshold

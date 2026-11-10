@@ -1,4 +1,4 @@
-from openai import OpenAI
+from openai import OpenAI, Omit
 import os, uuid
 from pydantic import BaseModel, Field
 from typing import Dict, List
@@ -63,8 +63,8 @@ def call_llm_parse(messages) -> tuple[str, str]:
     response = client.chat.completions.parse(
         model=MODEL,
         messages=messages,
-        max_completion_tokens=1200,
-        temperature=1.0,
+        #max_completion_tokens=1200,
+        temperature=None if 'gpt' in MODEL else 1.0,
         response_format=ChatResponse,
         reasoning_effort="high"
     )
@@ -86,7 +86,7 @@ def call_llm(messages):
     response = client.chat.completions.create(
         model=MODEL,
         messages=messages,
-        max_completion_tokens=1200,
+        #max_completion_tokens=1200,
         temperature=1.0,
         reasoning_effort="medium"
     )

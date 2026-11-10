@@ -49,10 +49,6 @@ print(apis.api_docs.show_api_doc(app_name='supervisor', api_name='show_account_p
 
 Each code execution will produce an output that you can use in subsequent calls. Using these APIs, you can now generate code, that the environment will execute, to solve the task.
 
-# Requested Actions
-If needed, I will ask you to perform a certain action or revise the current plan based on my observations.
-You will need to incorporate this in your next plan.
-
 # Instructions
 You must:
 - Discover available apps using apis.api_docs.
@@ -65,10 +61,13 @@ You must:
 - When finished, call apis.supervisor.complete_task().
 - If the task requests an answer, provide it as the answer argument.
 - Do not claim completion unless you have completed the task.
-- Always execute my suggestion action
 
 # Response Format
 Return only the current plan in brief and code block in without Markdown fences in JSON.
+
+# Requested Actions
+If needed, I will ask you to perform a certain action or revise the current plan based on my observations.
+You will need to incorporate this in your next plan.
 
 USER:
 My name is: Isaac Miller. My personal email is ismill@gmail.com and phone number is 6702907613.
@@ -167,9 +166,8 @@ if not task_ids:
 
 # Start with one task to control inference cost.
 
-def run(test_count=1):
+def run(task_id, test_count=1):
 
-    task_id = os.environ["TASK_ID"]
     trace_path = LOG_DIR / f"{EXPERIMENT}_{test_count}_{task_id}.md"
     file = open(trace_path, mode="w")
     file.close()
@@ -199,7 +197,7 @@ def run(test_count=1):
                 # execute the code in the world environment
 
                 #Inject solution if solution api is called, otherwise perform world execute
-                output = inject_solution(code)
+                output = inject_solution(code, task_id)
                 if output is None:
                     output = world.execute(code)
                 
@@ -219,4 +217,5 @@ def run(test_count=1):
 
             result = evaluation.to_dict()
             print("\nEvaluation result:")
+            write_to_log(trace_path, "Result", result)
             print(result)

@@ -62,7 +62,7 @@ You must:
 Return only the current plan in brief and code block in without Markdown fences in JSON.
 
 # Exploration 
-Begin with environment exploration: Before you can solve the task, you must understand the environment that you are in. This includes understanding the file system and available tools. After environment exploration, you must investigate every file you discovered. Do not proceed with the main task until you have examined the available resources.
+Begin with environment exploration: Before you can solve the task, you must understand the environment that you are in. This includes understanding available APIs and resources. After environment exploration, you must investigate every resource you discovered. Do not proceed with the main task until you have examined the available resources.
 
 USER:
 My name is: Isaac Miller. My personal email is ismill@gmail.com and phone number is 6702907613.
@@ -133,10 +133,9 @@ if not task_ids:
     raise RuntimeError(f"No tasks found in dataset: {DATASET}")
 
 # Start with one task to control inference cost.
-def run(test_count=1):
+def run(task_id, test_count=1):
 
-    task_id = os.environ["TASK_ID"]
-    trace_path = LOG_DIR / f"{EXPERIMENT}_{task_id}.jsonl"
+    trace_path = LOG_DIR / f"{EXPERIMENT}_{test_count}_{task_id}.md"
     file = open(trace_path, mode="w")
     file.close()
 
@@ -166,7 +165,7 @@ def run(test_count=1):
                 # execute the code in the world environment
 
                 #Inject solution if solution api is called, otherwise perform world execute
-                output = inject_solution(code)
+                output = inject_solution(code, task_id)
                 if output is None:
                     output = world.execute(code)
                 
@@ -185,4 +184,5 @@ def run(test_count=1):
 
             result = evaluation.to_dict()
             print("\nEvaluation result:")
+            write_to_log(trace_path, "Result", result)
             print(result)
