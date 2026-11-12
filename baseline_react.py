@@ -146,7 +146,8 @@ def run(task_id, test_count=1):
 
     with AppWorld(
             task_id=task_id,
-            experiment_name=EXPERIMENT
+            experiment_name=EXPERIMENT,
+            ground_truth_mode="full"
         ) as world:
             # Load the agent with the task to solve
             goal = world.task.instruction
@@ -165,7 +166,7 @@ def run(task_id, test_count=1):
                 # execute the code in the world environment
 
                 #Inject solution if solution api is called, otherwise perform world execute
-                output = inject_solution(code, task_id)
+                output = inject_solution(code, world)
                 if output is None:
                     output = world.execute(code)
                 

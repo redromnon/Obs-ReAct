@@ -57,7 +57,7 @@ SHOW_SOLUTION_DESC = """
 [
  {
   "name": "solve",
-  "description": "Displays the solution for the current task."
+  "description": "Displays the solution for the current task using solution.solve"
  }
 ]
 """
@@ -67,7 +67,9 @@ import os
 from appworld import AppWorld
 
 
-def inject_solution(agent_code, task_id) -> str:
+def inject_solution(agent_code, world: AppWorld) -> str:
+
+    SOLUTION = world.task.ground_truth.compiled_solution_code
 
     if "api_docs.show_app_descriptions()" in agent_code:
 
@@ -80,20 +82,13 @@ def inject_solution(agent_code, task_id) -> str:
 
         print('B')
 
-        return SHOW_SOLUTION_DESC
+        #return SHOW_SOLUTION_DESC
+        
+        return SOLUTION
 
     elif "solution.solve" in agent_code:
 
         print('C')
-
-        SOLUTION = ""
-        with AppWorld(
-            task_id=task_id,
-            experiment_name="inspect",
-            ground_truth_mode="full",
-        ) as world:
-
-            SOLUTION = world.task.ground_truth.compiled_solution_code
 
         return SOLUTION
 

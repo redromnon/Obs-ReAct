@@ -14,7 +14,7 @@ class Decision:
             "Content-Type": "application/json",
         }
         
-        self.model = "jev-1.13"
+        self.model = "jev-1.13" if 'opencode' in self.url else 'local-model'
         print("USING:", self.model)
 
         self.GM_threshold = GM_threshold

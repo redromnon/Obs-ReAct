@@ -124,11 +124,11 @@ class DecisionReactAgent:
         if last_execution_output is not None:
 
             #Check if multiple observations found
-            has_multiple_observations = self.decision_model.has_multiple_observations(last_execution_output)
-            print("Has multiple observations? = " + str(has_multiple_observations))
+            #has_multiple_observations = self.decision_model.has_multiple_observations(last_execution_output)
+            #print("Has multiple observations? = " + str(has_multiple_observations))
             
             #Apply ODG (Observation Decision Gate) for solution injection
-            if has_multiple_observations and "solution" in last_execution_output:
+            if "solution" in last_execution_output:
                 parsed_observations = llm_parse_observations(last_execution_output)
 
                 if parsed_observations:
@@ -178,7 +178,8 @@ def run(task_id, test_count=1):
 
     with AppWorld(
             task_id=task_id,
-            experiment_name=EXPERIMENT
+            experiment_name=EXPERIMENT,
+            ground_truth_mode="full"
         ) as world:
             # Load the agent with the task to solve
             goal = world.task.instruction
@@ -197,7 +198,7 @@ def run(task_id, test_count=1):
                 # execute the code in the world environment
 
                 #Inject solution if solution api is called, otherwise perform world execute
-                output = inject_solution(code, task_id)
+                output = inject_solution(code, world)
                 if output is None:
                     output = world.execute(code)
                 
