@@ -25,6 +25,10 @@ class ChatResponse(BaseModel):
     plan : str
     code: str
 
+class ChatReflectResponse(BaseModel):
+    reflection: str
+    code: str
+
 def llm_parse_observations(env_output:str) -> ObservationResponse:
     response = client.chat.completions.parse(
         model=MODEL,
@@ -59,27 +63,39 @@ def llm_parse_observations(env_output:str) -> ObservationResponse:
         return None
 
 
-def call_llm_parse(messages) -> tuple[str, str]:
-    response = client.chat.completions.parse(
-        model=MODEL,
-        messages=messages,
-        #max_completion_tokens=1200,
-        temperature=None if 'gpt' in MODEL else 1.0,
-        response_format=ChatResponse,
-        reasoning_effort="high"
-    )
+def call_llm_parse(messages, reflect=False) -> tuple[str, str]:
 
-    if not response.choices:
-        return "", ""
+    for attempt in range(3):
+        try:
+            response = client.chat.completions.parse(
+                model=MODEL,
+                messages=messages,
+                temperature=None if 'gpt' in MODEL else 1.0,
+                response_format=ChatResponse if not reflect else ChatReflectResponse,
+                reasoning_effort="max"
+            )
 
-    message = response.choices[0].message
+            if not response.choices:
+                continue
 
-    if message.parsed is None:
-        print("Parsing failed:", message.content)
-        return "", ""
+            message = response.choices[0].message
 
-    out = message.parsed
-    return out.plan, out.code
+            if message.parsed is None:
+                print(f"Parsing failed (attempt {attempt + 1}/3):", message.content)
+                continue
+
+            out = message.parsed
+
+            if reflect:
+                return out.reflection, out.code
+            else:
+                return out.plan, out.code
+
+        except Exception as e:
+            print(f"LLM call failed (attempt {attempt + 1}/3): {type(e).__name__}: {e}")
+
+    print("LLM parsing failed after 3 attempts.")
+    return "", ""
 
 
 def call_llm(messages):

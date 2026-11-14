@@ -1,4 +1,4 @@
-import de_react, baseline_react
+import de_react, baseline_react, baseline_reflact
 import time
 
 tasks = [
@@ -12,7 +12,8 @@ for task in tasks:
 
     for i in range(0,10):
 
-        de_react.run(task, i)
-        #baseline_react.run(task, i)
+        #de_react.run(task, i)
+        baseline_react.run(task, i)
+        #baseline_reflact.run(task, i)
 
         time.sleep(1)
