@@ -2,7 +2,8 @@
 /data
 /experiments
 *.ipynb
-*.md
+/logs
+/experiments
+/testing
 .env
 *.pyc
-/my_experiments
