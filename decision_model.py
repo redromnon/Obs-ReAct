@@ -10,11 +10,16 @@ class Decision:
         #self.url = "https://o4el4c3s1tuku9-8080.proxy.runpod.net/v1/systemone"
 
         self.headers = {
-            "Authorization": f"Bearer {os.environ['OPENCODE_API_KEY']}",
+            "Authorization": f"Bearer {os.environ['OPENCODE_API_KEY' if 'opencode' in self.url else 'OPENROUTER_API_KEY'] }",
             "Content-Type": "application/json",
         }
-        
-        self.model = "jev-1.13" if 'opencode' in self.url else 'local-model'
+
+        if 'opencode' in self.url:
+            self.model = "jev-1.13"
+        elif 'openrouter' in self.url:
+            self.model = "perplexity/pplx-decider-v1.3:free"
+        else:
+            self.model = 'local-model'
         print("USING:", self.model)
 
         self.GM_threshold = GM_threshold
@@ -83,7 +88,7 @@ class Decision:
         for obs_name, obs_desc in observations.items():
 
             #Add the observation
-            state["environment_resource"] = {
+            state["environment_observation"] = {
                 "name": obs_name, 
                 "description": obs_desc 
             }

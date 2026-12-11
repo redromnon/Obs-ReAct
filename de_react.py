@@ -1,17 +1,9 @@
-import json
-import os, uuid
-import re
+import os
 from pathlib import Path
-from jinja2 import Template
-
-
-from openai import OpenAI
-from appworld import AppWorld, load_task_ids
 from appworld.task import Task
 
 from llm import call_llm_parse, llm_parse_observations
-from solution_injection import inject_solution
-from agent_logging import write_to_log
+from agent_common import build_prompt_messages, load_dataset_task_ids, run_task
 from decision_model import Decision
 
 from dotenv import load_dotenv
@@ -23,8 +15,15 @@ EXPERIMENT = "de_react_runpod"
 DATASET = "dev"
 MAX_INTERACTIONS = 25
 
-LOG_DIR = Path("logs")
-LOG_DIR.mkdir(exist_ok=True)
+
+DECISION_MODEL_ENDPOINT = os.environ["DECISION_MODEL_ENDPOINT"]
+if 'opencode' in DECISION_MODEL_ENDPOINT:
+    DECISION_MODEL_NAME = "jev-1.13"
+elif 'openrouter' in DECISION_MODEL_ENDPOINT:
+    DECISION_MODEL_NAME= "perplexity/pplx-decider-v1.3:free"
+else:
+    DECISION_MODEL_NAME = 'local-model'
+LOG_DIR = Path("logs") / "de-react" / DECISION_MODEL_NAME
 
 
 # ---------- De-ReAct agent ----------
@@ -76,8 +75,6 @@ Task:
 {{ instruction }}
 """
 
-PROMPT_TEMPLATE.format()
-
 class DecisionReactAgent:
     """A Decision ReAct Agent for AppWorld tasks."""
 
@@ -91,26 +88,7 @@ class DecisionReactAgent:
 
     def prompt_messages(self) -> list[dict]:
         """Builds prompt messages for the agent to solve self.task.instruction"""
-        # Populate the fields of the prompt template with the task details
-        dictionary = {"supervisor": self.task.supervisor, "instruction": self.task.instruction}
-        prompt = Template(PROMPT_TEMPLATE.lstrip()).render(dictionary)
-        # Extract and return the OpenAI JSON formatted messages from the prompt
-        messages: list[dict] = []
-        last_start = 0
-        for match in re.finditer("(USER|ASSISTANT|SYSTEM):\n", prompt):
-            last_end = match.span()[0]
-            if len(messages) == 0:
-                if last_end != 0:
-                    raise ValueError(
-                        f"Start of the prompt has no assigned role: {prompt[:last_end]}"
-                    )
-            else:
-                messages[-1]["content"] = prompt[last_start:last_end]
-            mesg_type = match.group(1).lower()
-            messages.append({"role": mesg_type, "content": None})
-            last_start = match.span()[1]
-        messages[-1]["content"] = prompt[last_start:]
-        return messages
+        return build_prompt_messages(self.task, PROMPT_TEMPLATE)
 
     def next_code_block(self, last_execution_output: str | None = None) -> str:
         """
@@ -124,11 +102,11 @@ class DecisionReactAgent:
         if last_execution_output is not None:
 
             #Check if multiple observations found
-            #has_multiple_observations = self.decision_model.has_multiple_observations(last_execution_output)
-            #print("Has multiple observations? = " + str(has_multiple_observations))
+            has_multiple_observations = self.decision_model.has_multiple_observations(last_execution_output)
+            print("Has multiple observations? = " + str(has_multiple_observations))
             
             #Apply ODG (Observation Decision Gate) for solution injection
-            if "solution" in last_execution_output:
+            if "solution" in last_execution_output and has_multiple_observations:
                 parsed_observations = llm_parse_observations(last_execution_output)
 
                 if parsed_observations:
@@ -160,63 +138,20 @@ class DecisionReactAgent:
 
 # ---------- Run one task ----------
 
-task_ids = load_task_ids(DATASET)
-if not task_ids:
-    raise RuntimeError(f"No tasks found in dataset: {DATASET}")
+task_ids = load_dataset_task_ids(DATASET)
 
 # Start with one task to control inference cost.
 
 def run(task_id, test_count=1):
-
-    trace_path = LOG_DIR / f"{EXPERIMENT}_{test_count}_{task_id}.md"
-    file = open(trace_path, mode="w")
-    file.close()
-
-    print(f"Task ID: {task_id}")
-    print(f"Experiment: {EXPERIMENT}")
-    print(f"Test Count: {test_count}")
-
-    with AppWorld(
-            task_id=task_id,
-            experiment_name=EXPERIMENT,
-            ground_truth_mode="full"
-        ) as world:
-            # Load the agent with the task to solve
-            goal = world.task.instruction
-            print(goal)
-            agent = DecisionReactAgent(world.task, goal)
-            write_to_log(trace_path, "Goal", goal)
-            output: str | None = None
-
-            #EXECUTE
-            # Until the task is completed or max_interactions is reached
-            for i in range(MAX_INTERACTIONS):
-                # ask the agent to generate the code block based on the history.
-                code = agent.next_code_block(output)
-                print("\n\n" + "%" * 20 + " CODE " + "%" * 20 + "\n" + code)
-                write_to_log(trace_path, "Agent", code, i)
-                # execute the code in the world environment
-
-                #Inject solution if solution api is called, otherwise perform world execute
-                output = inject_solution(code, world)
-                if output is None:
-                    output = world.execute(code)
-                
-                print("\n\n" + "=" * 20 + " OUTPUT " + "=" * 20 + "\n" + output)
-                write_to_log(trace_path, "Current Task", agent.current_plan, i)
-                write_to_log(trace_path, "Decision", agent.current_decision, i)
-                write_to_log(trace_path, "Envrionment Response", output, i)
-                # stop if agent has committed the task to be complete.
-                if world.task_completed():
-                    print("\n\n" + "TASK COMPLETED SUCESSFULLY")
-                    break
-
-
-            #EVALUATE
-            evaluation = world.evaluate()
-            evaluation.report()
-
-            result = evaluation.to_dict()
-            print("\nEvaluation result:")
-            write_to_log(trace_path, "Result", result)
-            print(result)
+    run_task(
+        task_id,
+        test_count,
+        experiment=EXPERIMENT,
+        max_interactions=MAX_INTERACTIONS,
+        log_dir=LOG_DIR,
+        agent_factory=lambda task, goal: DecisionReactAgent(task, goal),
+        state_sections=lambda agent: [
+            ("Current Task", agent.current_plan),
+            ("Decision", agent.current_decision),
+        ],
+    )
